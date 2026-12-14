@@ -372,7 +372,8 @@ class Git:
         version_core = version.split("-", 1)[0]
         version_items = version_core.split(".") if version_core else ["0", "0", "0"]
         # A fourth number is never bumped: it restarts at 0 whenever a SemVer part moves (ADR-0010).
-        if len(version_items) == 4 and any(bump_rules.values()):
+        bumps = any(bump_rules[part] is True for part in ("major", "minor", "patch"))
+        if len(version_items) == 4 and bumps:
             version_items[3] = "0"
         if bump_rules["major"] is True:
             version_items[0] = str(int(version_items[0]) + 1)

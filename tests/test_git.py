@@ -306,6 +306,13 @@ def test_bump_version_four_part_drops_the_prerelease_suffix():
     assert ver == "piq-5.39.4.0"
 
 
+def test_bump_version_four_part_ignores_non_bool_rules_like_three_part():
+    # `changelogs` merges rules with `|=`, so a JSON `1` arrives as 1, which no branch treats as a bump.
+    rules = {"major": False, "minor": False, "patch": 1}
+    assert Git.bump_version("5.39.3", rules) == "5.39.3"
+    assert Git.bump_version("5.39.3.2", rules) == "5.39.3.2"
+
+
 def test_bump_version_keeps_four_part_when_nothing_to_bump():
     ver = Git.bump_version("piq-5.39.3.2", {"major": False, "minor": False, "patch": False})
     assert ver == "piq-5.39.3.2"
