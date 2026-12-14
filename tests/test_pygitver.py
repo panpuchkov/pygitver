@@ -1,4 +1,6 @@
 import json
+import pathlib
+import shutil
 import sys
 
 import pytest
@@ -82,6 +84,101 @@ def test_next_ver_on_a_branch_bumps_only_by_its_own_commits(git_repo, monkeypatc
 
     assert run_cli(monkeypatch, capsys, "--curr-ver") == "v0.2.0"
     assert run_cli(monkeypatch, capsys, "--next-ver") == "v0.2.1"
+
+
+def test_curr_ver_reports_a_four_part_tag(git_repo, monkeypatch, capsys):
+    git_repo.commit("feat: a")
+    git_repo.tag("piq-5.39.3.0")
+    monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
+
+    assert run_cli(monkeypatch, capsys, "--curr-ver") == "piq-5.39.3.0"
+
+
+def test_curr_ver_orders_four_part_tags_numerically(git_repo, monkeypatch, capsys):
+    git_repo.commit("feat: a")
+    git_repo.tag("piq-5.39.10.0")
+    git_repo.commit("fix: b")
+    git_repo.tag("piq-5.39.9.0")
+    monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
+
+    assert run_cli(monkeypatch, capsys, "--curr-ver") == "piq-5.39.10.0"
+
+
+def test_curr_ver_orders_three_and_four_part_tags_together(git_repo, monkeypatch, capsys):
+    git_repo.commit("feat: a")
+    git_repo.tag("piq-5.39.3")
+    git_repo.tag("piq-5.39.3.1")
+    monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
+    assert run_cli(monkeypatch, capsys, "--curr-ver") == "piq-5.39.3.1"
+
+    git_repo.tag("piq-5.40.0")
+    assert run_cli(monkeypatch, capsys, "--curr-ver") == "piq-5.40.0"
+
+
+def test_next_ver_on_a_four_part_tag_with_nothing_new_is_the_current_version(
+    git_repo, monkeypatch, capsys
+):
+    git_repo.commit("feat: a")
+    git_repo.tag("piq-5.39.3.0")
+    monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
+
+    assert run_cli(monkeypatch, capsys, "--next-ver") == "piq-5.39.3.0"
+
+
+def test_next_ver_bumps_a_four_part_tag_and_resets_the_fourth(git_repo, monkeypatch, capsys):
+    git_repo.commit("feat: a")
+    git_repo.tag("piq-5.39.3.2")
+    git_repo.commit("fix: x")
+    monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
+
+    assert run_cli(monkeypatch, capsys, "--next-ver") == "piq-5.39.4.0"
+
+
+def test_changelog_to_head_on_a_four_part_tag_shows_the_bumped_version(
+    git_repo, monkeypatch, capsys
+):
+    git_repo.commit("feat: a")
+    git_repo.tag("piq-5.39.3.2")
+    git_repo.commit("feat: x")
+    monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
+
+    payload = json.loads(run_cli(monkeypatch, capsys, "changelog", "-f", "json"))
+    assert payload["version"] == "piq-5.40.0.0"
+
+
+def test_changelog_between_four_part_tags_works(git_repo, monkeypatch, capsys):
+    git_repo.commit("feat: a")
+    git_repo.tag("piq-5.39.2.0")
+    git_repo.commit("fix: b")
+    git_repo.tag("piq-5.39.3.0")
+    monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
+
+    out = run_cli(
+        monkeypatch, capsys, "changelog", "-s", "piq-5.39.2.0", "-e", "piq-5.39.3.0", "-f", "json"
+    )
+    payload = json.loads(out)
+    assert payload["version"] == "piq-5.39.3.0"
+    assert payload["changelog"]["bugfixes"] == ["b"]
+
+
+def test_next_ver_on_a_four_part_prerelease_tag_with_nothing_new_drops_the_suffix(
+    git_repo, monkeypatch, capsys
+):
+    git_repo.commit("feat: a")
+    git_repo.tag("piq-5.39.3.0-rc1")
+    monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
+
+    assert run_cli(monkeypatch, capsys, "--next-ver") == "piq-5.39.3.0"
+
+
+def test_changelogs_bumps_a_four_part_version(tmp_path, monkeypatch, capsys):
+    # service-1 asks for a minor bump.
+    shutil.copy(pathlib.Path(__file__).parent / "data/changelogs/service-1.json", tmp_path)
+
+    out = run_cli(
+        monkeypatch, capsys, "changelogs", "-d", str(tmp_path), "-clsv", "5.39.3.2", "-f", "json"
+    )
+    assert json.loads(out)["version"] == "5.40.0.0"
 
 
 def test_main_with_no_args_prints_help_and_exits_nonzero(monkeypatch, capsys):

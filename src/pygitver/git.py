@@ -331,9 +331,11 @@ class Git:
 
         :param version: string with version
         :return: True if version has correct format (example:
-            'prefix1.2.3'), otherwise False
+            'prefix1.2.3' or 'prefix1.2.3.4'), otherwise False
         """
-        return bool(re.match(r"^[a-z\-_]*\d+\.\d+\.\d+(?:-[a-zA-Z\d.]+)?$", version))
+        return bool(
+            re.match(r"^[a-z\-_]*\d+\.\d+\.\d+(?:\.\d+)?(?:-[a-zA-Z\d.]+)?$", version)
+        )
 
     @classmethod
     def bump_current_version(cls, bump_rules: dict) -> str:
@@ -369,6 +371,10 @@ class Git:
         # a clean release version (matches how minor/major already behaved).
         version_core = version.split("-", 1)[0]
         version_items = version_core.split(".") if version_core else ["0", "0", "0"]
+        # A fourth number is never bumped: it restarts at 0 whenever a SemVer part moves (ADR-0010).
+        bumps = any(bump_rules[part] is True for part in ("major", "minor", "patch"))
+        if len(version_items) == 4 and bumps:
+            version_items[3] = "0"
         if bump_rules["major"] is True:
             version_items[0] = str(int(version_items[0]) + 1)
             version_items[1] = "0"

@@ -279,6 +279,50 @@ def test_version_validate():
     assert Git.version_validate("v10.21.33-rc1.2-") is False
 
 
+def test_version_validate_accepts_four_part_versions():
+    assert Git.version_validate("5.39.3.0") is True
+    assert Git.version_validate("v5.39.3.0") is True
+    assert Git.version_validate("piq-5.39.3.0") is True
+    assert Git.version_validate("piq-5.39.3.0-rc1") is True
+
+
+def test_version_validate_rejects_five_part_versions():
+    assert Git.version_validate("1.2.3.4.5") is False
+
+
+def test_bump_version_four_part_moves_the_first_three_and_resets_the_fourth():
+    def bump(version: str, rule: str) -> str:
+        return Git.bump_version(
+            version, {"major": False, "minor": False, "patch": False, rule: True}
+        )
+
+    assert bump("piq-5.39.3.2", "patch") == "piq-5.39.4.0"
+    assert bump("piq-5.39.3.2", "minor") == "piq-5.40.0.0"
+    assert bump("piq-5.39.3.2", "major") == "piq-6.0.0.0"
+
+
+def test_bump_version_four_part_drops_the_prerelease_suffix():
+    ver = Git.bump_version("piq-5.39.3.2-rc1", {"major": False, "minor": False, "patch": True})
+    assert ver == "piq-5.39.4.0"
+
+
+def test_bump_version_four_part_ignores_non_bool_rules_like_three_part():
+    # `changelogs` merges rules with `|=`, so a JSON `1` arrives as 1, which no branch treats as a bump.
+    rules = {"major": False, "minor": False, "patch": 1}
+    assert Git.bump_version("5.39.3", rules) == "5.39.3"
+    assert Git.bump_version("5.39.3.2", rules) == "5.39.3.2"
+
+
+def test_bump_version_keeps_four_part_when_nothing_to_bump():
+    ver = Git.bump_version("piq-5.39.3.2", {"major": False, "minor": False, "patch": False})
+    assert ver == "piq-5.39.3.2"
+
+
+def test_version_current_four_part_with_prefix(monkeypatch):
+    monkeypatch.setattr(Git, "tags", lambda: ["piq-5.39.3.0", "core-5.39.3.0", "piq-5.39.2"])
+    assert "piq-5.39.3.0" == Git.version_current("piq-")
+
+
 def test_check_commit_message():
     assert Git.check_commit_message("fix: test commit msg") is True
     assert Git.check_commit_message("fix(api): test commit msg") is True
