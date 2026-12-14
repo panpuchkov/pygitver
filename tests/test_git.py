@@ -279,6 +279,38 @@ def test_version_validate():
     assert Git.version_validate("v10.21.33-rc1.2-") is False
 
 
+def test_version_validate_accepts_four_part_versions():
+    assert Git.version_validate("5.39.3.0") is True
+    assert Git.version_validate("v5.39.3.0") is True
+    assert Git.version_validate("piq-5.39.3.0") is True
+    assert Git.version_validate("piq-5.39.3.0-rc1") is True
+
+
+def test_version_validate_rejects_five_part_versions():
+    assert Git.version_validate("1.2.3.4.5") is False
+
+
+def test_bump_version_refuses_four_part_when_a_bump_is_due():
+    import pytest
+
+    from pygitver.git import VersionBumpError
+
+    for rule in ("major", "minor", "patch"):
+        bump_rules = {"major": False, "minor": False, "patch": False, rule: True}
+        with pytest.raises(VersionBumpError, match="piq-5.39.3.0"):
+            Git.bump_version("piq-5.39.3.0", bump_rules)
+
+
+def test_bump_version_keeps_four_part_when_nothing_to_bump():
+    ver = Git.bump_version("piq-5.39.3.0", {"major": False, "minor": False, "patch": False})
+    assert ver == "piq-5.39.3.0"
+
+
+def test_version_current_four_part_with_prefix(monkeypatch):
+    monkeypatch.setattr(Git, "tags", lambda: ["piq-5.39.3.0", "core-5.39.3.0", "piq-5.39.2"])
+    assert "piq-5.39.3.0" == Git.version_current("piq-")
+
+
 def test_check_commit_message():
     assert Git.check_commit_message("fix: test commit msg") is True
     assert Git.check_commit_message("fix(api): test commit msg") is True

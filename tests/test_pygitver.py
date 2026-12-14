@@ -84,6 +84,92 @@ def test_next_ver_on_a_branch_bumps_only_by_its_own_commits(git_repo, monkeypatc
     assert run_cli(monkeypatch, capsys, "--next-ver") == "v0.2.1"
 
 
+def test_curr_ver_reports_a_four_part_tag(git_repo, monkeypatch, capsys):
+    git_repo.commit("feat: a")
+    git_repo.tag("piq-5.39.3.0")
+    monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
+
+    assert run_cli(monkeypatch, capsys, "--curr-ver") == "piq-5.39.3.0"
+
+
+def test_curr_ver_orders_four_part_tags_numerically(git_repo, monkeypatch, capsys):
+    git_repo.commit("feat: a")
+    git_repo.tag("piq-5.39.10.0")
+    git_repo.commit("fix: b")
+    git_repo.tag("piq-5.39.9.0")
+    monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
+
+    assert run_cli(monkeypatch, capsys, "--curr-ver") == "piq-5.39.10.0"
+
+
+def test_curr_ver_orders_three_and_four_part_tags_together(git_repo, monkeypatch, capsys):
+    git_repo.commit("feat: a")
+    git_repo.tag("piq-5.39.3")
+    git_repo.tag("piq-5.39.3.1")
+    monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
+    assert run_cli(monkeypatch, capsys, "--curr-ver") == "piq-5.39.3.1"
+
+    git_repo.tag("piq-5.40.0")
+    assert run_cli(monkeypatch, capsys, "--curr-ver") == "piq-5.40.0"
+
+
+def run_cli_failing(monkeypatch, capsys, *args):
+    monkeypatch.setattr(sys, "argv", ["pygitver", *args])
+    with pytest.raises(SystemExit) as exc_info:
+        main()
+    assert exc_info.value.code == 1
+    return capsys.readouterr()
+
+
+def test_next_ver_on_a_four_part_tag_with_nothing_new_is_the_current_version(
+    git_repo, monkeypatch, capsys
+):
+    git_repo.commit("feat: a")
+    git_repo.tag("piq-5.39.3.0")
+    monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
+
+    assert run_cli(monkeypatch, capsys, "--next-ver") == "piq-5.39.3.0"
+
+
+def test_next_ver_on_a_four_part_tag_with_new_commits_fails(git_repo, monkeypatch, capsys):
+    git_repo.commit("feat: a")
+    git_repo.tag("piq-5.39.3.0")
+    git_repo.commit("fix: x")
+    monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
+
+    captured = run_cli_failing(monkeypatch, capsys, "--next-ver")
+    assert captured.out == ""
+    assert "ERROR" in captured.err
+    assert "piq-5.39.3.0" in captured.err
+
+
+def test_changelog_to_head_on_a_four_part_tag_fails(git_repo, monkeypatch, capsys):
+    git_repo.commit("feat: a")
+    git_repo.tag("piq-5.39.3.0")
+    git_repo.commit("fix: x")
+    monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
+
+    captured = run_cli_failing(monkeypatch, capsys, "changelog")
+    assert captured.out == ""
+    assert "ERROR" in captured.err
+    assert "piq-5.39.3.0" in captured.err
+
+
+def test_changelog_between_four_part_tags_works(git_repo, monkeypatch, capsys):
+    git_repo.commit("feat: a")
+    git_repo.tag("piq-5.39.2.0")
+    git_repo.commit("fix: b")
+    git_repo.tag("piq-5.39.3.0")
+    monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
+
+    out = run_cli(
+        monkeypatch, capsys, "changelog", "-s", "piq-5.39.2.0", "-e", "piq-5.39.3.0", "-f", "json"
+    )
+    payload = json.loads(out)
+    assert payload["version"] == "piq-5.39.3.0"
+    assert payload["changelog"]["bugfixes"] == ["b"]
+
+
 def test_main_with_no_args_prints_help_and_exits_nonzero(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["pygitver"])
 

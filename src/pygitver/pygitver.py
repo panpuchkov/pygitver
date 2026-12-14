@@ -7,6 +7,7 @@ from pygitver.git import (
     ChangelogTemplateError,
     Git,
     GitError,
+    VersionBumpError,
 )
 from pygitver.changelogs_mngr import ChangelogsMngr, ChangelogsMngrError
 import json
@@ -189,6 +190,9 @@ def main():
     except GitError as err:
         print(err.output, file=sys.stderr)
         exit(err.return_code)
+    except VersionBumpError as err:
+        print(f"ERROR: {err}", file=sys.stderr)
+        exit(1)
 
     exit(0)
 
