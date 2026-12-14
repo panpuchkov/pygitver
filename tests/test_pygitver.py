@@ -115,14 +115,6 @@ def test_curr_ver_orders_three_and_four_part_tags_together(git_repo, monkeypatch
     assert run_cli(monkeypatch, capsys, "--curr-ver") == "piq-5.40.0"
 
 
-def run_cli_failing(monkeypatch, capsys, *args):
-    monkeypatch.setattr(sys, "argv", ["pygitver", *args])
-    with pytest.raises(SystemExit) as exc_info:
-        main()
-    assert exc_info.value.code == 1
-    return capsys.readouterr()
-
-
 def test_next_ver_on_a_four_part_tag_with_nothing_new_is_the_current_version(
     git_repo, monkeypatch, capsys
 ):
@@ -133,28 +125,25 @@ def test_next_ver_on_a_four_part_tag_with_nothing_new_is_the_current_version(
     assert run_cli(monkeypatch, capsys, "--next-ver") == "piq-5.39.3.0"
 
 
-def test_next_ver_on_a_four_part_tag_with_new_commits_fails(git_repo, monkeypatch, capsys):
+def test_next_ver_bumps_a_four_part_tag_and_resets_the_fourth(git_repo, monkeypatch, capsys):
     git_repo.commit("feat: a")
-    git_repo.tag("piq-5.39.3.0")
+    git_repo.tag("piq-5.39.3.2")
     git_repo.commit("fix: x")
     monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
 
-    captured = run_cli_failing(monkeypatch, capsys, "--next-ver")
-    assert captured.out == ""
-    assert "ERROR" in captured.err
-    assert "piq-5.39.3.0" in captured.err
+    assert run_cli(monkeypatch, capsys, "--next-ver") == "piq-5.39.4.0"
 
 
-def test_changelog_to_head_on_a_four_part_tag_fails(git_repo, monkeypatch, capsys):
+def test_changelog_to_head_on_a_four_part_tag_shows_the_bumped_version(
+    git_repo, monkeypatch, capsys
+):
     git_repo.commit("feat: a")
-    git_repo.tag("piq-5.39.3.0")
-    git_repo.commit("fix: x")
+    git_repo.tag("piq-5.39.3.2")
+    git_repo.commit("feat: x")
     monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
 
-    captured = run_cli_failing(monkeypatch, capsys, "changelog")
-    assert captured.out == ""
-    assert "ERROR" in captured.err
-    assert "piq-5.39.3.0" in captured.err
+    payload = json.loads(run_cli(monkeypatch, capsys, "changelog", "-f", "json"))
+    assert payload["version"] == "piq-5.40.0.0"
 
 
 def test_changelog_between_four_part_tags_works(git_repo, monkeypatch, capsys):
@@ -182,32 +171,14 @@ def test_next_ver_on_a_four_part_prerelease_tag_with_nothing_new_drops_the_suffi
     assert run_cli(monkeypatch, capsys, "--next-ver") == "piq-5.39.3.0"
 
 
-def test_changelog_from_an_older_tag_fails_when_the_four_part_current_version_would_bump(
-    git_repo, monkeypatch, capsys
-):
-    # The header bumps the current version by START..HEAD, even with nothing after the current tag.
-    git_repo.commit("feat: a")
-    git_repo.tag("piq-5.39.2.0")
-    git_repo.commit("fix: b")
-    git_repo.tag("piq-5.39.3.0")
-    monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
-
-    captured = run_cli_failing(monkeypatch, capsys, "changelog", "-s", "piq-5.39.2.0")
-    assert captured.out == ""
-    assert "piq-5.39.3.0" in captured.err
-
-
-def test_changelogs_with_a_four_part_version_fails_when_a_service_needs_a_bump(
-    tmp_path, monkeypatch, capsys
-):
+def test_changelogs_bumps_a_four_part_version(tmp_path, monkeypatch, capsys):
+    # service-1 asks for a minor bump.
     shutil.copy(pathlib.Path(__file__).parent / "data/changelogs/service-1.json", tmp_path)
 
-    captured = run_cli_failing(
-        monkeypatch, capsys, "changelogs", "-d", str(tmp_path), "-clsv", "5.39.3.0", "-f", "json"
+    out = run_cli(
+        monkeypatch, capsys, "changelogs", "-d", str(tmp_path), "-clsv", "5.39.3.2", "-f", "json"
     )
-    assert captured.out == ""
-    assert "ERROR" in captured.err
-    assert "5.39.3.0" in captured.err
+    assert json.loads(out)["version"] == "5.40.0.0"
 
 
 def test_main_with_no_args_prints_help_and_exits_nonzero(monkeypatch, capsys):

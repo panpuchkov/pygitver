@@ -95,9 +95,9 @@ behind the current tag (an older commit), it prints the current version unchange
 comparing `--curr-ver` and `--next-ver` creates no tag there
 ([ADR-0009](docs/adr/0009-next-version-counts-only-head-side-commits.md)).
 
-Four-part versions (`5.39.3.0`, `piq-5.39.3.0`) are read, never bumped: `--curr-ver` reports
-them, and `--next-ver`, `changelog` up to `HEAD` and `changelogs` print an error and exit 1
-when they would bump one ([ADR-0010](docs/adr/0010-four-part-versions-read-only.md)).
+Four-part versions (`5.39.3.2`, `piq-5.39.3.2`) work too: a bump moves the first three numbers
+as usual and resets the fourth to 0, so a `fix:` gives `5.39.4.0`
+([ADR-0010](docs/adr/0010-four-part-versions-bump-the-first-three-numbers.md)).
 
 #### Generate changelog
 ```shell

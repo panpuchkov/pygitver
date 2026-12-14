@@ -290,20 +290,25 @@ def test_version_validate_rejects_five_part_versions():
     assert Git.version_validate("1.2.3.4.5") is False
 
 
-def test_bump_version_refuses_four_part_when_a_bump_is_due():
-    import pytest
+def test_bump_version_four_part_moves_the_first_three_and_resets_the_fourth():
+    def bump(version: str, rule: str) -> str:
+        return Git.bump_version(
+            version, {"major": False, "minor": False, "patch": False, rule: True}
+        )
 
-    from pygitver.git import VersionBumpError
+    assert bump("piq-5.39.3.2", "patch") == "piq-5.39.4.0"
+    assert bump("piq-5.39.3.2", "minor") == "piq-5.40.0.0"
+    assert bump("piq-5.39.3.2", "major") == "piq-6.0.0.0"
 
-    for rule in ("major", "minor", "patch"):
-        bump_rules = {"major": False, "minor": False, "patch": False, rule: True}
-        with pytest.raises(VersionBumpError, match="piq-5.39.3.0"):
-            Git.bump_version("piq-5.39.3.0", bump_rules)
+
+def test_bump_version_four_part_drops_the_prerelease_suffix():
+    ver = Git.bump_version("piq-5.39.3.2-rc1", {"major": False, "minor": False, "patch": True})
+    assert ver == "piq-5.39.4.0"
 
 
 def test_bump_version_keeps_four_part_when_nothing_to_bump():
-    ver = Git.bump_version("piq-5.39.3.0", {"major": False, "minor": False, "patch": False})
-    assert ver == "piq-5.39.3.0"
+    ver = Git.bump_version("piq-5.39.3.2", {"major": False, "minor": False, "patch": False})
+    assert ver == "piq-5.39.3.2"
 
 
 def test_version_current_four_part_with_prefix(monkeypatch):

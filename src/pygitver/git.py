@@ -20,10 +20,6 @@ class ChangelogTemplateError(Exception):
     """Raised when a changelog template cannot be loaded."""
 
 
-class VersionBumpError(ValueError):
-    """Raised when a version is valid but cannot be bumped (ADR-0010)."""
-
-
 RE_CONVENTIONAL_COMMIT = (
     r"^("
     r"(?:"
@@ -375,10 +371,9 @@ class Git:
         # a clean release version (matches how minor/major already behaved).
         version_core = version.split("-", 1)[0]
         version_items = version_core.split(".") if version_core else ["0", "0", "0"]
+        # A fourth number is never bumped: it restarts at 0 whenever a SemVer part moves (ADR-0010).
         if len(version_items) == 4 and any(bump_rules.values()):
-            raise VersionBumpError(
-                f"cannot bump four-part version {version_prefix + version!r}"
-            )
+            version_items[3] = "0"
         if bump_rules["major"] is True:
             version_items[0] = str(int(version_items[0]) + 1)
             version_items[1] = "0"
