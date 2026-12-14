@@ -1,4 +1,6 @@
 import json
+import pathlib
+import shutil
 import sys
 
 import pytest
@@ -168,6 +170,44 @@ def test_changelog_between_four_part_tags_works(git_repo, monkeypatch, capsys):
     payload = json.loads(out)
     assert payload["version"] == "piq-5.39.3.0"
     assert payload["changelog"]["bugfixes"] == ["b"]
+
+
+def test_next_ver_on_a_four_part_prerelease_tag_with_nothing_new_drops_the_suffix(
+    git_repo, monkeypatch, capsys
+):
+    git_repo.commit("feat: a")
+    git_repo.tag("piq-5.39.3.0-rc1")
+    monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
+
+    assert run_cli(monkeypatch, capsys, "--next-ver") == "piq-5.39.3.0"
+
+
+def test_changelog_from_an_older_tag_fails_when_the_four_part_current_version_would_bump(
+    git_repo, monkeypatch, capsys
+):
+    # The header bumps the current version by START..HEAD, even with nothing after the current tag.
+    git_repo.commit("feat: a")
+    git_repo.tag("piq-5.39.2.0")
+    git_repo.commit("fix: b")
+    git_repo.tag("piq-5.39.3.0")
+    monkeypatch.setenv("PYGITVER_VERSION_PREFIX", "piq-")
+
+    captured = run_cli_failing(monkeypatch, capsys, "changelog", "-s", "piq-5.39.2.0")
+    assert captured.out == ""
+    assert "piq-5.39.3.0" in captured.err
+
+
+def test_changelogs_with_a_four_part_version_fails_when_a_service_needs_a_bump(
+    tmp_path, monkeypatch, capsys
+):
+    shutil.copy(pathlib.Path(__file__).parent / "data/changelogs/service-1.json", tmp_path)
+
+    captured = run_cli_failing(
+        monkeypatch, capsys, "changelogs", "-d", str(tmp_path), "-clsv", "5.39.3.0", "-f", "json"
+    )
+    assert captured.out == ""
+    assert "ERROR" in captured.err
+    assert "5.39.3.0" in captured.err
 
 
 def test_main_with_no_args_prints_help_and_exits_nonzero(monkeypatch, capsys):
