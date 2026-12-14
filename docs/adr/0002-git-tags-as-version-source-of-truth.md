@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-05-06
+- Amended by: ADR-0010
 
 ## Context and Problem Statement
 

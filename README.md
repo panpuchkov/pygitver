@@ -96,8 +96,8 @@ comparing `--curr-ver` and `--next-ver` creates no tag there
 ([ADR-0009](docs/adr/0009-next-version-counts-only-head-side-commits.md)).
 
 Four-part versions (`5.39.3.0`, `piq-5.39.3.0`) are read, never bumped: `--curr-ver` reports
-them, and `--next-ver` (or `changelog` up to `HEAD`) prints an error and exits 1 when one has
-commits to bump ([ADR-0010](docs/adr/0010-four-part-versions-read-only.md)).
+them, and `--next-ver`, `changelog` up to `HEAD` and `changelogs` print an error and exit 1
+when they would bump one ([ADR-0010](docs/adr/0010-four-part-versions-read-only.md)).
 
 #### Generate changelog
 ```shell

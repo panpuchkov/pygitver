@@ -39,11 +39,16 @@ Chosen: **read four-part versions; refuse to bump them.**
   `--sort=-v:refname`.
 - `--next-ver` on a four-part current version:
   - with no commits to bump (ADR-0009's empty range), prints the current
-    version unchanged, exit 0, as for three parts;
+    version, exit 0; as for three parts, a pre-release suffix is dropped
+    (`piq-5.39.3.0-rc1` prints `piq-5.39.3.0`);
   - with a bump due, prints `ERROR: ...` naming the version to stderr and
     exits 1, ADR-0004's code for invalid input.
-- `changelog` ending at `HEAD` takes its header version from the bump, so it
-  fails the same way. `changelog --end <tag>` works.
+- `changelog` ending at `HEAD` takes its header version from bumping the
+  current version by the commits in `START..HEAD`, so it fails when that
+  range would bump; with an older `--start`, that includes a HEAD on the
+  current tag. `changelog --end <tag>` works.
+- `changelogs --changelogs-version` with a four-part version fails the same
+  way when a service's changelog asks for a bump.
 
 ### Consequences
 
@@ -53,9 +58,17 @@ Chosen: **read four-part versions; refuse to bump them.**
   `--next-ver`. Such a train already numbers its own releases.
 - Bad: four-part tags that pygitver used to skip now count. Where one sits
   in a namespace that is bumped, `--curr-ver` changes and `--next-ver`
-  fails. That is a visible change, released as a minor version.
+  fails, a breaking change for that repo. pygitver is still `0.y`, where
+  SemVer allows breaking changes in a minor release, so it ships as a minor
+  version.
 
 ## Pros and Cons of the Options
+
+### Read four-part versions; refuse to bump them
+
+- Good: the smallest change that makes a four-part release visible.
+- Bad: `--next-ver` and `changelog` up to `HEAD` cannot serve a four-part
+  train.
 
 ### Read and bump them
 
